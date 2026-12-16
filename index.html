@@ -100,6 +100,8 @@
       aspect-ratio: 1;
       line-height: 1;
       font-size: clamp(28px, 8vw, 44px);
+      font-variant-emoji: text;
+      font-family: "DejaVu Sans", "FreeSerif", "Apple Symbols", sans-serif;
       cursor: pointer;
       position: relative;
       overflow: hidden;
@@ -221,8 +223,11 @@
   <div id="moves"></div>
 
   <script>
-    const PIECES = { wp: '♙', wn: '♘', wb: '♗', wr: '♖', wq: '♕', wk: '♔', bp: '♟', bn: '♞', bb: '♝', br: '♜', bq: '♛', bk: '♚' };
-    const game = new Chess();
+    const T = '\uFE0E'; // Force monochrome text presentation on iOS
+    const PIECES = {
+      wp: '♙' + T, wn: '♘' + T, wb: '♗' + T, wr: '♖' + T, wq: '♕' + T, wk: '♔' + T,
+      bp: '♟' + T, bn: '♞' + T, bb: '♝' + T, br: '♜' + T, bq: '♛' + T, bk: '♚' + T
+    }; const game = new Chess();
     let fullHistory = [];
     let moveIndices = []; // Compact 1-byte legal-move indices
     let viewIndex = 0;
