@@ -10,7 +10,6 @@
     :root {
       --light: #f0d9b5;
       --dark: #b58863;
-      --sel: rgba(20, 85, 30, 0.5);
       --last: rgba(155, 199, 0, 0.45);
     }
 
@@ -21,8 +20,63 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px;
+      padding: 14px;
       margin: 0;
+    }
+
+    .player-bar {
+      width: min(92vw, 440px);
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      background: #282828;
+      border-left: 3px solid #444;
+      border-right: 3px solid #444;
+      font-size: 13px;
+      color: #ccc;
+    }
+
+    .player-bar.top {
+      border-top: 3px solid #444;
+      border-radius: 6px 6px 0 0;
+    }
+
+    .player-bar.bottom {
+      border-bottom: 3px solid #444;
+      border-radius: 0 0 6px 6px;
+    }
+
+    .player-bar.active-turn {
+      color: #fff;
+      background: #2f382f;
+    }
+
+    .player-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 78%;
+      cursor: pointer;
+    }
+
+    .player-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 6px;
+      border: 1px solid #666;
+    }
+
+    .player-dot.w {
+      background: #f0d9b5;
+    }
+
+    .player-dot.b {
+      background: #1e1e1e;
     }
 
     .board {
@@ -31,7 +85,11 @@
       grid-template-rows: repeat(8, 1fr);
       width: min(92vw, 440px);
       aspect-ratio: 1;
-      border: 3px solid #444;
+      border-left: 3px solid #444;
+      border-right: 3px solid #444;
+      border-top: 1px solid #444;
+      border-bottom: 1px solid #444;
+      box-sizing: border-box;
       user-select: none;
     }
 
@@ -39,11 +97,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      aspect-ratio: 1;
+      line-height: 1;
       font-size: clamp(28px, 8vw, 44px);
       cursor: pointer;
       position: relative;
-      aspect-ratio: 1;
-      line-height: 1;
+      overflow: hidden;
     }
 
     .light {
@@ -76,7 +135,7 @@
     .history-nav {
       display: flex;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
       flex-wrap: wrap;
       justify-content: center;
     }
@@ -95,6 +154,11 @@
       background: #444;
     }
 
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
     button.primary {
       background: #2e7d32;
       border-color: #388e3c;
@@ -102,22 +166,22 @@
     }
 
     #status {
-      margin: 10px 0;
+      margin: 0 0 8px 0;
       font-weight: 600;
       text-align: center;
+      font-size: 15px;
     }
 
     #moves {
-      max-width: 440px;
-      max-height: 110px;
+      width: min(92vw, 440px);
+      max-height: 96px;
       overflow-y: auto;
       background: #282828;
-      padding: 8px 12px;
+      padding: 8px 10px;
       border-radius: 6px;
-      margin-top: 12px;
+      margin-top: 10px;
       font-family: monospace;
       font-size: 13px;
-      width: 100%;
       box-sizing: border-box;
     }
 
@@ -136,12 +200,14 @@
 
 <body>
   <div id="status">Loading...</div>
+  <div id="topPlayer" class="player-bar top"></div>
   <div id="board" class="board"></div>
+  <div id="bottomPlayer" class="player-bar bottom"></div>
 
   <div class="controls">
-    <button id="copyBtn" class="primary">Copy Link to Send</button>
-    <button id="undoBtn" disabled>Undo Move</button>
-    <button id="flipBtn">Flip Board</button>
+    <button id="shareBtn" class="primary">Share Move</button>
+    <button id="undoBtn" disabled>Undo</button>
+    <button id="flipBtn">Flip</button>
     <button id="newBtn">New Game</button>
   </div>
 
@@ -158,41 +224,77 @@
     const PIECES = { wp: '♙', wn: '♘', wb: '♗', wr: '♖', wq: '♕', wk: '♔', bp: '♟', bn: '♞', bb: '♝', br: '♜', bq: '♛', bk: '♚' };
     const game = new Chess();
     let fullHistory = [];
+    let moveIndices = []; // Compact 1-byte legal-move indices
     let viewIndex = 0;
     let selectedSq = null;
     let flipped = false;
     let moveMadeThisTurn = false;
-    let gameId = Math.random().toString(36).slice(2, 7);
+    let whiteName = '';
+    let blackName = '';
+
+    function cleanName(raw) {
+      return (raw || '').trim().replace(/\s+/g, ' ').slice(0, 14);
+    }
+
+    function labelFor(color) {
+      return (color === 'w' ? whiteName : blackName) || (color === 'w' ? 'White' : 'Black');
+    }
+
+    // Encode byte array -> URL-safe Base64 (no padding)
+    function encodeBytes(bytes) {
+      if (!bytes.length) return '';
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    // Decode URL-safe Base64 -> byte array
+    function decodeBytes(str) {
+      if (!str) return [];
+      const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return Array.from(out);
+    }
 
     function loadFromHash() {
       const params = new URLSearchParams(window.location.hash.slice(1));
-      if (params.get('g')) gameId = params.get('g');
-      const m = params.get('m');
+      whiteName = cleanName(params.get('w'));
+      blackName = cleanName(params.get('b'));
       game.reset();
-      if (m) {
-        for (const san of m.split('.')) {
-          if (!game.move(san)) break;
+      moveIndices = [];
+
+      const encoded = params.get('m');
+      if (encoded) {
+        try {
+          const indices = decodeBytes(encoded);
+          for (const idx of indices) {
+            const legal = game.moves({ verbose: true });
+            if (idx >= legal.length) break;
+            game.move(legal[idx]);
+            moveIndices.push(idx);
+          }
+        } catch (e) {
+          game.reset();
+          moveIndices = [];
         }
       }
+
       fullHistory = game.history({ verbose: true });
       viewIndex = fullHistory.length;
-      flipped = game.turn() === 'b';
+      flipped = (fullHistory.length % 2 === 1); // Odd ply = Black's turn
       moveMadeThisTurn = false;
-      saveToLocalLibrary();
       render();
     }
 
     function syncHash() {
-      const sanList = fullHistory.map(m => m.san).join('.');
-      const hash = `#g=${gameId}${sanList ? '&m=' + encodeURIComponent(sanList) : ''}`;
-      history.replaceState(null, '', hash);
-      saveToLocalLibrary();
-    }
-
-    function saveToLocalLibrary() {
-      const lib = JSON.parse(localStorage.getItem('linkchess_games') || '{}');
-      lib[gameId] = { url: window.location.href, moves: fullHistory.length, updated: Date.now() };
-      localStorage.setItem('linkchess_games', JSON.stringify(lib));
+      const parts = [];
+      if (whiteName) parts.push(`w=${encodeURIComponent(whiteName)}`);
+      if (blackName) parts.push(`b=${encodeURIComponent(blackName)}`);
+      const packed = encodeBytes(moveIndices);
+      if (packed) parts.push(`m=${packed}`);
+      history.replaceState(null, '', parts.length ? `#${parts.join('&')}` : '#');
     }
 
     function viewMove(idx) {
@@ -202,12 +304,14 @@
     }
 
     function onSquareClick(sq) {
-      // Only allow moving when viewing the latest position and haven't locked a move yet
       if (viewIndex !== fullHistory.length || moveMadeThisTurn || game.game_over()) return;
 
       if (selectedSq) {
-        const move = game.move({ from: selectedSq, to: sq, promotion: 'q' });
-        if (move) {
+        const legal = game.moves({ verbose: true });
+        const idx = legal.findIndex(m => m.from === selectedSq && m.to === sq && (!m.promotion || m.promotion === 'q'));
+        if (idx !== -1) {
+          game.move(legal[idx]);
+          moveIndices.push(idx);
           fullHistory = game.history({ verbose: true });
           viewIndex = fullHistory.length;
           moveMadeThisTurn = true;
@@ -219,6 +323,16 @@
       }
       const piece = game.get(sq);
       selectedSq = (piece && piece.color === game.turn()) ? sq : null;
+      render();
+    }
+
+    function promptRename(color) {
+      const current = color === 'w' ? whiteName : blackName;
+      const next = prompt(`Enter ${color === 'w' ? 'White' : 'Black'}'s name (max 14 chars):`, current);
+      if (next === null) return;
+      if (color === 'w') whiteName = cleanName(next);
+      else blackName = cleanName(next);
+      syncHash();
       render();
     }
 
@@ -250,34 +364,67 @@
         }
       }
 
-      // Status & Controls
-      const turnName = game.turn() === 'w' ? 'White' : 'Black';
-      let statusText = `${turnName} to move`;
-      if (game.in_checkmate()) statusText = `Checkmate! ${game.turn() === 'w' ? 'Black' : 'White'} wins`;
+      // Player bars
+      const turn = game.turn();
+      const fillBar = (el, color) => {
+        const isTurn = !game.game_over() && turn === color;
+        el.classList.toggle('active-turn', isTurn);
+        el.innerHTML = `
+          <span class="player-name" title="Tap to edit name" onclick="promptRename('${color}')">
+            <span class="player-dot ${color}"></span>${labelFor(color)} ✎
+          </span>
+          <span style="font-size:11px; opacity:0.75;">${isTurn ? 'Turn' : ''}</span>
+        `;
+      };
+      fillBar(document.getElementById('topPlayer'), flipped ? 'w' : 'b');
+      fillBar(document.getElementById('bottomPlayer'), flipped ? 'b' : 'w');
+
+      // Status
+      const nextPlayer = labelFor(turn);
+      let statusText = `${nextPlayer} to move`;
+      if (game.in_checkmate()) statusText = `Checkmate! ${labelFor(turn === 'w' ? 'b' : 'w')} wins`;
       else if (game.in_draw()) statusText = 'Draw!';
-      else if (moveMadeThisTurn) statusText = `Move locked! Copy the link to send to ${turnName}.`;
+      else if (moveMadeThisTurn) statusText = `Move locked — share link with ${nextPlayer}`;
       else if (game.in_check()) statusText += ' (Check!)';
       document.getElementById('status').textContent = statusText;
       document.getElementById('undoBtn').disabled = !moveMadeThisTurn;
 
-      // Move History List
-      const movesEl = document.getElementById('moves');
-      movesEl.innerHTML = fullHistory.map((m, i) => {
+      // Move history
+      document.getElementById('moves').innerHTML = fullHistory.map((m, i) => {
         const prefix = i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ` : '';
         return `${prefix}<span class="move-chip ${i + 1 === viewIndex ? 'active' : ''}" onclick="viewMove(${i + 1})">${m.san}</span>`;
       }).join(' ');
     }
 
-    document.getElementById('copyBtn').onclick = async () => {
-      await navigator.clipboard.writeText(window.location.href);
-      const btn = document.getElementById('copyBtn');
-      btn.textContent = 'Copied!';
-      setTimeout(() => btn.textContent = 'Copy Link to Send', 1500);
+    document.getElementById('shareBtn').onclick = async () => {
+      const url = window.location.href;
+      const moveNum = Math.ceil(fullHistory.length / 2);
+      const lastSan = fullHistory.length ? fullHistory[fullHistory.length - 1].san : 'Start';
+      const title = `Chess: ${labelFor('w')} vs ${labelFor('b')}`;
+      const text = fullHistory.length
+        ? `Move ${moveNum} (${lastSan}) — ${labelFor(game.turn())}'s turn`
+        : `New chess game — ${labelFor('w')} to move`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text, url });
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return; // User dismissed share sheet
+        }
+      }
+
+      // Fallback for browsers without Web Share API
+      await navigator.clipboard.writeText(url);
+      const btn = document.getElementById('shareBtn');
+      btn.textContent = 'Link Copied!';
+      setTimeout(() => btn.textContent = 'Share Move', 1600);
     };
 
     document.getElementById('undoBtn').onclick = () => {
       if (!moveMadeThisTurn) return;
       game.undo();
+      moveIndices.pop();
       fullHistory = game.history({ verbose: true });
       viewIndex = fullHistory.length;
       moveMadeThisTurn = false;
@@ -287,8 +434,7 @@
 
     document.getElementById('flipBtn').onclick = () => { flipped = !flipped; render(); };
     document.getElementById('newBtn').onclick = () => {
-      gameId = Math.random().toString(36).slice(2, 7);
-      window.location.hash = `#g=${gameId}`;
+      window.location.hash = '';
       loadFromHash();
     };
 
