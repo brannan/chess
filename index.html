@@ -79,6 +79,44 @@
       background: #1e1e1e;
     }
 
+    .header-bar {
+      width: min(92vw, 440px);
+      box-sizing: border-box;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    #gameTitle {
+      color: #bbb;
+      font-weight: 600;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 55%;
+    }
+
+    #gameTitle:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+
+    .header-sep {
+      color: #666;
+    }
+
+    #status {
+      color: #eee;
+      font-weight: 600;
+      flex-shrink: 0;
+      margin: 0;
+    }
+
     .board {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
@@ -201,7 +239,11 @@
 </head>
 
 <body>
-  <div id="status">Loading...</div>
+  <div class="header-bar">
+    <span id="gameTitle" title="Tap to edit title" onclick="promptRenameTitle()"></span>
+    <span class="header-sep">—</span>
+    <span id="status">Loading...</span>
+  </div>
   <div id="topPlayer" class="player-bar top"></div>
   <div id="board" class="board"></div>
   <div id="bottomPlayer" class="player-bar bottom"></div>
@@ -221,6 +263,10 @@
   </div>
 
   <div id="moves"></div>
+  <div>
+    <a href="./openings.html" style="color:#81c784; font-size:13px; margin-top:12px; text-decoration:none;">Browse Common Openings &rarr;</a>
+
+  </div>
 
   <script>
     const T = '\uFE0E'; // Force monochrome text presentation on iOS
@@ -236,6 +282,25 @@
     let moveMadeThisTurn = false;
     let whiteName = '';
     let blackName = '';
+    let gameTitle = '';
+
+    function cleanTitle(raw) {
+      return (raw || '').trim().replace(/\s+/g, ' ').slice(0, 28);
+    }
+
+    function defaultDateTitle() {
+      const d = new Date();
+      const yy = String(d.getFullYear()).slice(-2);
+      return `Started ${d.getMonth() + 1}/${d.getDate()}/${yy}`;
+    }
+
+    function promptRenameTitle() {
+      const next = prompt('Enter game title (max 28 chars):', gameTitle);
+      if (next === null) return; // Cancelled
+      gameTitle = cleanTitle(next);
+      syncHash();
+      render();
+    }
 
     function cleanName(raw) {
       return (raw || '').trim().replace(/\s+/g, ' ').slice(0, 14);
@@ -267,6 +332,7 @@
       const params = new URLSearchParams(window.location.hash.slice(1));
       whiteName = cleanName(params.get('w'));
       blackName = cleanName(params.get('b'));
+      gameTitle = cleanTitle(params.get('t'));
       game.reset();
       moveIndices = [];
 
@@ -295,6 +361,7 @@
 
     function syncHash() {
       const parts = [];
+      if (gameTitle) parts.push(`t=${encodeURIComponent(gameTitle)}`);
       if (whiteName) parts.push(`w=${encodeURIComponent(whiteName)}`);
       if (blackName) parts.push(`b=${encodeURIComponent(blackName)}`);
       const packed = encodeBytes(moveIndices);
@@ -391,6 +458,7 @@
       else if (game.in_draw()) statusText = 'Draw!';
       else if (moveMadeThisTurn) statusText = `Move locked — share link with ${nextPlayer}`;
       else if (game.in_check()) statusText += ' (Check!)';
+      document.getElementById('gameTitle').textContent = gameTitle ? `${gameTitle} ✎` : 'Untitled ✎';
       document.getElementById('status').textContent = statusText;
       document.getElementById('undoBtn').disabled = !moveMadeThisTurn;
 
@@ -405,7 +473,7 @@
       const url = window.location.href;
       const moveNum = Math.ceil(fullHistory.length / 2);
       const lastSan = fullHistory.length ? fullHistory[fullHistory.length - 1].san : 'Start';
-      const title = `Chess: ${labelFor('w')} vs ${labelFor('b')}`;
+      const title = gameTitle || `Chess: ${labelFor('w')} vs ${labelFor('b')}`;
       const text = fullHistory.length
         ? `Move ${moveNum} (${lastSan}) — ${labelFor(game.turn())}'s turn`
         : `New chess game — ${labelFor('w')} to move`;
@@ -439,7 +507,8 @@
 
     document.getElementById('flipBtn').onclick = () => { flipped = !flipped; render(); };
     document.getElementById('newBtn').onclick = () => {
-      window.location.hash = '';
+      gameTitle = defaultDateTitle();
+      window.location.hash = `#t=${encodeURIComponent(gameTitle)}`;
       loadFromHash();
     };
 

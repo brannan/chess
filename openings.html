@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkChess — Common Openings</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #1e1e1e;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      margin: 0;
+    }
+    .container {
+      width: min(92vw, 520px);
+      box-sizing: border-box;
+    }
+    .top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    .back-link {
+      color: #81c784;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+    .intro {
+      font-size: 14px;
+      color: #bbb;
+      margin: 0 0 16px 0;
+      line-height: 1.4;
+    }
+    .category-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #888;
+      margin: 18px 0 8px 0;
+      font-weight: 700;
+    }
+    .card {
+      background: #282828;
+      border: 1px solid #444;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      margin: 0;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: #ccc;
+      line-height: 1.45;
+      margin: 0 0 8px 0;
+    }
+    .moves-box {
+      font-family: monospace;
+      font-size: 13px;
+      background: #1e1e1e;
+      color: #f0d9b5;
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #3a3a3a;
+      margin-bottom: 10px;
+      overflow-x: auto;
+      white-space: nowrap;
+      user-select: text;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    a.btn, button.btn {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid #555;
+      background: #333;
+      color: #fff;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+    a.btn:hover, button.btn:hover {
+      background: #444;
+    }
+    a.btn.primary {
+      background: #2e7d32;
+      border-color: #388e3c;
+      font-weight: 600;
+    }
+    a.btn.primary:hover {
+      background: #358a39;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-nav">
+      <h1>Common Openings</h1>
+      <a class="back-link" href="./index.html">&larr; Back to Board</a>
+    </div>
+    <p class="intro">
+      Pick an opening to load it directly onto the board ready for the next move, or copy the algebraic notation to paste elsewhere.
+    </p>
+    <div id="list"></div>
+  </div>
+
+  <script>
+    const OPENINGS = [
+      // Against 1. e4
+      {
+        category: 'Against 1. e4',
+        title: 'Italian Game',
+        moves: '1. e4 e5 2. Nf3 Nc6 3. Bc4',
+        desc: 'Develops quickly toward the center and aims directly at Black’s vulnerable f7 pawn while preparing early castling.'
+      },
+      {
+        category: 'Against 1. e4',
+        title: 'Ruy Lopez',
+        moves: '1. e4 e5 2. Nf3 Nc6 3. Bb5',
+        desc: 'One of the oldest and most trusted openings. White pressures the knight defending e5 to fight for long-term central control.'
+      },
+      {
+        category: 'Against 1. e4',
+        title: 'Sicilian Defense',
+        moves: '1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4',
+        desc: 'Black’s most aggressive reply to 1. e4, fighting for the d4 square asymmetrically and creating imbalanced attacking chances.'
+      },
+      {
+        category: 'Against 1. e4',
+        title: 'French Defense',
+        moves: '1. e4 e6 2. d4 d5',
+        desc: 'A solid, resilient counterattack where Black immediately challenges White’s center while keeping a sturdy pawn chain.'
+      },
+      {
+        category: 'Against 1. e4',
+        title: 'Caro-Kann Defense',
+        moves: '1. e4 c6 2. d4 d5',
+        desc: 'Similar in structure to the French Defense, except Black keeps the path open to develop the light-squared bishop.'
+      },
+
+      // Against 1. d4
+      {
+        category: 'Against 1. d4',
+        title: "Queen's Gambit Declined",
+        moves: '1. d4 d5 2. c4 e6 3. Nc3 Nf6',
+        desc: 'White offers a wing pawn to deflect Black’s center; Black declines and reinforces d5 for a classical, strategic battle.'
+      },
+      {
+        category: 'Against 1. d4',
+        title: "King's Indian Defense",
+        moves: '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7',
+        desc: 'A hypermodern setup where Black lets White build a broad pawn center early, then prepares to undermine it with pawn breaks.'
+      },
+      {
+        category: 'Against 1. d4',
+        title: 'Nimzo-Indian Defense',
+        moves: '1. d4 Nf6 2. c4 e6 3. Nc3 Bb4',
+        desc: 'Black pins the c3 knight to control e4 and keep the game flexible, often willing to trade bishop for knight to double White’s pawns.'
+      },
+      {
+        category: 'Against 1. d4',
+        title: 'Slav Defense',
+        moves: '1. d4 d5 2. c4 c6',
+        desc: 'Black supports the d5 pawn with another pawn while leaving the c8 bishop free to develop outside the pawn chain.'
+      },
+
+      // Flank
+      {
+        category: 'Flank Openings',
+        title: 'English Opening',
+        moves: '1. c4 e5 2. Nc3 Nf6',
+        desc: 'A flexible flank opening where White clamps down on the d5 square from the side and often transposes into queen’s pawn structures.'
+      }
+    ];
+
+    function encodeBytes(bytes) {
+      if (!bytes.length) return '';
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function buildBoardUrl(title, pgn) {
+      const parser = new Chess();
+      parser.load_pgn(pgn, { sloppy: true });
+      const parsedMoves = parser.history({ verbose: true });
+
+      const replay = new Chess();
+      const indices = [];
+      for (const m of parsedMoves) {
+        const legal = replay.moves({ verbose: true });
+        const idx = legal.findIndex(
+          l => l.from === m.from && l.to === m.to && (l.promotion || '') === (m.promotion || '')
+        );
+        if (idx === -1) break;
+        replay.move(legal[idx]);
+        indices.push(idx);
+      }
+
+      const parts = [
+        `t=${encodeURIComponent(title.slice(0, 28))}`,
+        `m=${encodeBytes(indices)}`
+      ];
+      return `./index.html#${parts.join('&')}`;
+    }
+
+    const listEl = document.getElementById('list');
+    let currentCategory = '';
+
+    OPENINGS.forEach((op, idx) => {
+      if (op.category !== currentCategory) {
+        currentCategory = op.category;
+        const label = document.createElement('div');
+        label.className = 'category-label';
+        label.textContent = currentCategory;
+        listEl.appendChild(label);
+      }
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-header">
+          <h2 class="card-title">${op.title}</h2>
+        </div>
+        <p class="card-desc">${op.desc}</p>
+        <div class="moves-box">${op.moves}</div>
+        <div class="actions">
+          <a class="btn primary" href="${buildBoardUrl(op.title, op.moves)}">Open on Board</a>
+          <button class="btn" id="copy-${idx}">Copy Moves</button>
+        </div>
+      `;
+      listEl.appendChild(card);
+
+      document.getElementById(`copy-${idx}`).onclick = async (e) => {
+        const btn = e.target;
+        await navigator.clipboard.writeText(op.moves);
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Moves'; }, 1500);
+      };
+    });
+  </script>
+</body>
+</html>
